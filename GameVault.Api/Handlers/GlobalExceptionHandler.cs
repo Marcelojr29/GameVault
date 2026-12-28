@@ -1,0 +1,34 @@
+using GameVault.Api.Exceptions;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GameVault.Api.Handlers;
+
+public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        var (status, title) = exception switch
+        {
+            NotFoundException => (StatusCodes.Status404NotFound, "Recurso não encontrado"),
+            ConflictException => (StatusCodes.Status409Conflict, "Conflito com regra de negócio"),
+            BusinessRuleException => (StatusCodes.Status422UnprocessableEntity, "Regra de negócio violada"),
+            _ => (StatusCodes.Status500InternalServerError, "Erro interno de servidor")
+        };
+
+        if (status == StatusCodes.Status500InternalServerError)
+            logger.LogError(exception, "Erro não tratado");
+        
+        var problem = new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Detail = status == StatusCodes.Status500InternalServerError ? null : exception.Message
+        };
+
+        httpContext.Response.StatusCode = status;
+        await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+        return true;
+    }
+}
