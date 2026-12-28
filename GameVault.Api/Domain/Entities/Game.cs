@@ -1,6 +1,6 @@
 namespace GameVault.Api.Domain.Entities;
 
-public class Game
+public class Game : IEntity
 {
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
