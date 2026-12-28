@@ -2,6 +2,8 @@ using GameVault.Api.Data;
 using GameVault.Api.Domain.Entities;
 using GameVault.Api.Dtos;
 using GameVault.Api.Exceptions;
+using GameVault.Api.Extensions;
+using GameVault.Api.Mappings;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameVault.Api.Services;
@@ -16,13 +18,13 @@ public class GameService(AppDbContext db) : IGameService
             .OrderBy(g => g.Title)
             .ToListAsync();
         
-        return games.Select(ToResponse).ToList();
+        return games.Select(g => g.ToResponse()).ToList();
     }
 
     public async Task<GameResponse> GetByIdAsync(int id)
     {
-        var game = await FindOrThrowAsync(id);
-        return ToResponse(game);
+        var game = await FindGameAsync(id);
+        return game.ToResponse();
     }
 
     public async Task<GameResponse> CreateAsync(GameRequest request)
@@ -40,12 +42,12 @@ public class GameService(AppDbContext db) : IGameService
         db.Games.Add(game);
         await db.SaveChangesAsync();
 
-        return ToResponse(game);
+        return game.ToResponse();
     }
 
     public async Task<GameResponse> UpdateAsync(int id, GameRequest request)
     {
-        var game = await FindOrThrowAsync(id);
+        var game = await FindGameAsync(id);
         var title = request.Title.Trim();
         await EnsureTitleIsUniqueAsync(title, ignoreId: id);
 
@@ -63,30 +65,18 @@ public class GameService(AppDbContext db) : IGameService
         game.Platforms.AddRange(platforms);
         await db.SaveChangesAsync();
 
-        return ToResponse(game);
+        return game.ToResponse();
     }
 
     public async Task DeleteAsync(int id)
     {
-        var game = await FindOrThrowAsync(id);
+        var game = await FindGameAsync(id);
 
         var inLibrary = await db.LibraryEntries.AnyAsync(l => l.GameId == id);
         if (inLibrary) throw new ConflictException("Não é possível excluir um jogo que está na biblioteca.");
 
         db.Games.Remove(game);
         await db.SaveChangesAsync();
-    }
-
-    private async Task<Game> FindOrThrowAsync(int id) =>
-        await db.Games
-            .Include(g => g.Platforms)
-            .FirstOrDefaultAsync(g => g.Id == id)
-            ?? throw new NotFoundException($"Jogo {id} não encontrado.");
-    
-    private async Task EnsureTitleIsUniqueAsync(string title, int? ignoreId = null)
-    {
-        var exists = await db.Games.AnyAsync(g => g.Title == title && g.Id != ignoreId);
-        if (exists) throw new ConflictException($"Já existe um jogo com o título '{title}'.");
     }
     
     private async Task<List<Platform>> GetPlatformsAsync(List<int> ids)
@@ -102,13 +92,14 @@ public class GameService(AppDbContext db) : IGameService
         return platforms;
     }
 
-    private static GameResponse ToResponse(Game g) => new(
-        g.Id,
-        g.Title,
-        g.Genre,
-        g.ReleaseYear,
-        g.Platforms
-            .OrderBy(p => p.Name)
-            .Select(p => new PlatformResponse(p.Id, p.Name))
-            .ToList());
+    private Task<Game> FindGameAsync(int id) =>
+        db.Games
+            .Include(g => g.Platforms)
+            .FindOrThrowAsync(id, $"Jogo {id} não encontrado");
+    
+    private Task EnsureTitleIsUniqueAsync(string title, int? ignoreId = null) =>
+        db.Games.EnsureUniqueAsync(
+            g => g.Title == title,
+            $"Já existe um jogo com o título '{title}'.",
+            ignoreId);
 }

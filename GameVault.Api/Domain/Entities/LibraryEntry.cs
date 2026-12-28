@@ -2,7 +2,7 @@ using GameVault.Api.Domain.Enums;
 
 namespace GameVault.Api.Domain.Entities;
 
-public class LibraryEntry
+public class LibraryEntry : IEntity
 {
     public int Id { get; set; }
 
