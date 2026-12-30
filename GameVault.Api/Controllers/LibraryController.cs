@@ -23,7 +23,7 @@ public class LibraryController(ILibraryService service) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    [HttpPut("{id: int}")]
+    [HttpPut("{id:int}")]
     public async Task<ActionResult<LibraryEntryResponse>> Update(int id, LibraryEntryRequest request) =>
         Ok(await service.UpdateAsync(id, request));
     
