@@ -9,8 +9,8 @@ namespace GameVault.Api.Controllers;
 public class GamesController(IGameService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<GameResponse>>> GetAll() =>
-        Ok(await service.GetAllAsync());
+    public async Task<ActionResult<PagedResponse<GameResponse>>> GetAll([FromQuery] GameFilter filter) =>
+        Ok(await service.GetAllAsync(filter));
     
     [HttpGet("{id:int}")]
     public async Task<ActionResult<GameResponse>> GetById(int id) =>

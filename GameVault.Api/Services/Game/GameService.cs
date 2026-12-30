@@ -10,15 +10,19 @@ namespace GameVault.Api.Services;
 
 public class GameService(AppDbContext db) : IGameService
 {
-    public async Task<List<GameResponse>> GetAllAsync()
+    public Task<PagedResponse<GameResponse>> GetAllAsync(GameFilter filter)
     {
-        var games = await db.Games
+        var search = filter.Search?.Trim();
+        var genre = filter.Genre?.Trim();
+
+        return db.Games
             .AsNoTracking()
             .Include(g => g.Platforms)
+            .WhereIf(!string.IsNullOrEmpty(search), g => g.Title.Contains(search!))
+            .WhereIf(!string.IsNullOrEmpty(genre), g => g.Genre == genre)
+            .WhereIf(filter.PlatformId is not null, g => g.Platforms.Any(p => p.Id == filter.PlatformId))
             .OrderBy(g => g.Title)
-            .ToListAsync();
-        
-        return games.Select(g => g.ToResponse()).ToList();
+            .ToPagedResponseAsync(filter, g => g.ToResponse());
     }
 
     public async Task<GameResponse> GetByIdAsync(int id)

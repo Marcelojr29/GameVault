@@ -9,8 +9,12 @@ namespace GameVault.Api.Controllers;
 public class LibraryController(ILibraryService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<LibraryEntryResponse>>> GetAll() =>
-        Ok(await service.GetAllAsync());
+    public async Task<ActionResult<PagedResponse<LibraryEntryResponse>>> GetAll([FromQuery] LibraryFilter filter) =>
+        Ok(await service.GetAllAsync(filter));
+    
+    [HttpGet("stats")]
+    public async Task<ActionResult<LibraryStatsResponse>> GetStats() =>
+        Ok(await service.GetStatsAsync());
     
     [HttpGet("{id:int}")]
     public async Task<ActionResult<LibraryEntryResponse>> GetById(int id) =>

@@ -11,16 +11,53 @@ namespace GameVault.Api.Services;
 
 public class LibraryService(AppDbContext db) : ILibraryService
 {
-    public async Task<List<LibraryEntryResponse>> GetAllAsync()
+    public Task<PagedResponse<LibraryEntryResponse>> GetAllAsync(LibraryFilter filter)
     {
-        var entries = await db.LibraryEntries
+        var search = filter.Search?.Trim();
+
+        return db.LibraryEntries
             .AsNoTracking()
             .Include(l => l.Game)
             .Include(l => l.Platform)
+            .WhereIf(!string.IsNullOrEmpty(search), l => l.Game.Title.Contains(search!))
+            .WhereIf(filter.Status is not null, l => l.Status == filter.Status)
+            .WhereIf(filter.PlatformId is not null, l => l.PlatformId == filter.PlatformId)
+            .WhereIf(filter.MinRating is not null, l => l.Rating >= filter.MinRating)
             .OrderBy(l => l.Game.Title)
+            .ThenBy(l => l.Id)
+            .ToPagedResponseAsync(filter, l => l.ToResponse());
+    }
+
+    public async Task<LibraryStatsResponse> GetStatsAsync()
+    {
+        var groups = await db.LibraryEntries
+            .GroupBy(l => l.Status)
+            .Select(g => new
+            {
+                Status = g.Key,
+                Count = g.Count(),
+                Hours = g.Sum(l => l.HoursPlayed)
+            })
             .ToListAsync();
         
-        return entries.Select(l => l.ToResponse()).ToList();
+        var firstDayOfYear = new DateOnly(DateTime.Now.Year, 1, 1);
+        var finishedThisYear = await db.LibraryEntries
+            .CountAsync(l => l.FinishedAt >= firstDayOfYear);
+        
+        var averageRating = await db.LibraryEntries.AverageAsync(l => l.Rating);
+
+        int CountOf(GameStatus status) =>
+            groups.FirstOrDefault(g => g.Status == status)?.Count ?? 0;
+        
+        return new LibraryStatsResponse(
+            groups.Sum(g => g.Count),
+            CountOf(GameStatus.Backlog),
+            CountOf(GameStatus.Playing),
+            CountOf(GameStatus.Finished),
+            CountOf(GameStatus.Dropped),
+            finishedThisYear,
+            groups.Sum(g => g.Hours),
+            averageRating is null ? null : Math.Round(averageRating.Value, 1));
     }
 
     public async Task<LibraryEntryResponse> GetByIdAsync(int id)
