@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameVault.Api.Services;
 
-public class LibraryService(AppDbContext db) : ILibraryService
+public class LibraryService(AppDbContext db, ICurrentUserService currentUser) : ILibraryService
 {
     public Task<PagedResponse<LibraryEntryResponse>> GetAllAsync(LibraryFilter filter)
     {
@@ -80,7 +80,7 @@ public class LibraryService(AppDbContext db) : ILibraryService
             l => l.GameId == game.Id && l.PlatformId == platform.Id,
             $"'{game.Title}' já está na biblioteca para {platform.Name}.");
         
-        var entry = new LibraryEntry { Game = game, Platform = platform };
+        var entry = new LibraryEntry { UserId = currentUser.UserId, Game = game, Platform = platform };
         ApplyProgress(entry, request);
 
         db.LibraryEntries.Add(entry);

@@ -52,7 +52,7 @@ public class PlatformService(AppDbContext db) : IPlatformService
         var platform = await FindPlatformAsync(id);
 
         var inUse = await db.Games.AnyAsync(g => g.Platforms.Any(p => p.Id == id))
-            || await db.LibraryEntries.AnyAsync(l => l.PlatformId == id);
+            || await db.LibraryEntries.IgnoreQueryFilters().AnyAsync(l => l.PlatformId == id);
         if (inUse)
             throw new ConflictException("Não é possível excluir uma plataforma que está em uso.");
         
