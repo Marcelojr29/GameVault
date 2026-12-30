@@ -4,7 +4,7 @@ namespace GameVault.Api.Services;
 
 public interface IGameService
 {
-    Task<List<GameResponse>> GetAllAsync();
+    Task<PagedResponse<GameResponse>> GetAllAsync(GameFilter filter);
     Task<GameResponse> GetByIdAsync(int id);
     Task<GameResponse> CreateAsync(GameRequest request);
     Task<GameResponse> UpdateAsync(int id, GameRequest request);
