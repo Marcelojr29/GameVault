@@ -59,6 +59,7 @@ public class GameService(AppDbContext db) : IGameService
         var newIds = platforms.Select(p => p.Id).ToList();
 
         var removesUsedPlatform = await db.LibraryEntries
+            .IgnoreQueryFilters()
             .AnyAsync(l => l.GameId == id && !newIds.Contains(l.PlatformId));
         if (removesUsedPlatform) throw new ConflictException("Não é possível remover uma plataforma em que o jogo está na biblioteca.");
 
@@ -76,7 +77,9 @@ public class GameService(AppDbContext db) : IGameService
     {
         var game = await FindGameAsync(id);
 
-        var inLibrary = await db.LibraryEntries.AnyAsync(l => l.GameId == id);
+        var inLibrary = await db.LibraryEntries
+            .IgnoreQueryFilters()
+            .AnyAsync(l => l.GameId == id);
         if (inLibrary) throw new ConflictException("Não é possível excluir um jogo que está na biblioteca.");
 
         db.Games.Remove(game);

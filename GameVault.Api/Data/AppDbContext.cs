@@ -1,13 +1,17 @@
 using GameVault.Api.Domain.Entities;
+using GameVault.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameVault.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserService currentUser) : DbContext(options)
 {
     public DbSet<Game> Games => Set<Game>();
     public DbSet<Platform> Platforms => Set<Platform>();
     public DbSet<LibraryEntry> LibraryEntries => Set<LibraryEntry>();
+    public DbSet<User> Users => Set<User>();
+
+    private int CurrentUserId => currentUser.UserId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,7 +46,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(l => l.PlatformId)
                 .OnDelete(DeleteBehavior.Restrict);
             
-            e.HasIndex(l => new { l.GameId, l.PlatformId }).IsUnique();
+            e.HasIndex(l => new { l.UserId, l.GameId, l.PlatformId }).IsUnique();
+            e.HasQueryFilter(l => l.UserId == CurrentUserId);
+        });
+
+        modelBuilder.Entity<User>(e =>
+        {
+            e.Property(u => u.Name).IsRequired().HasMaxLength(100);
+            e.Property(u => u.Email).IsRequired().HasMaxLength(200);
+            e.Property(u => u.PasswordHash).IsRequired().HasMaxLength(500);
+            e.HasIndex(u => u.Email).IsUnique();
         });
     }
 }
